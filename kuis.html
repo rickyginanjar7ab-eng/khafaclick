@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KhafaClick</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#16302b;--mut:#5d7570;--line:#d5e0dc;--pri:#0f766e;--ok:#d9f2e3;--okt:#14532d;--no:#fde0e0;--not:#7f1d1d}
+@media (prefers-color-scheme:dark){:root{--bg:#10201d;--card:#182b27;--ink:#e6f1ee;--mut:#9bb3ad;--line:#2c4540;--pri:#2dd4bf;--ok:#14452c;--okt:#bbf7d0;--no:#4a1d1d;--not:#fecaca}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:16px}
+h1{font-size:1.6rem;margin:8px 0 2px}h2{font-size:1.1rem;margin:0 0 12px}
+.sub{color:var(--mut);margin:0 0 16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{display:block;font-size:.85rem;color:var(--mut);margin-bottom:3px}
+input,select,textarea,button{font:inherit;color:inherit}
+input,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+button{padding:9px 16px;border:0;border-radius:7px;background:var(--pri);color:#fff;font-weight:600;cursor:pointer}
+@media (prefers-color-scheme:dark){button{color:#06201c}}
+button.alt{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.msg{margin-top:10px;font-size:.92rem}.err{color:var(--not)}.good{color:var(--okt)}
+.soal{border-top:1px solid var(--line);padding:10px 0}
+.soal b{display:block}.soal small{color:var(--mut)}
+.soal select{width:auto;margin-top:6px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid var(--line);padding:4px;text-align:center;white-space:nowrap}
+td.n{text-align:left;position:sticky;left:0;background:var(--card);min-width:150px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+td button{width:34px;height:34px;padding:0;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+td button.ok{background:var(--ok);color:var(--okt);border-color:var(--okt)}
+td button.no{background:var(--no);color:var(--not);border-color:var(--not)}
+.hidden{display:none}
+#layar{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding:18px;gap:14px}
+#layar.hidden{display:none}
+.lTop{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.lTop b{font-size:1.6rem;letter-spacing:.1em}
+.lBody{flex:1;display:grid;grid-template-columns:2fr 1fr;gap:18px;min-height:0}
+.lSoal{overflow:auto}
+#lQ{font-size:clamp(1.5rem,3vw,2.6rem);line-height:1.25;margin:8px 0 18px}
+.op{display:flex;gap:14px;align-items:center;font-size:clamp(1.1rem,2.2vw,1.9rem);padding:10px 14px;border:2px solid var(--line);border-radius:10px;margin-bottom:10px;position:relative}
+.op i{font-style:normal;font-weight:800;min-width:2ch}
+.op.k{background:var(--ok);border-color:var(--okt)}
+.op .bar{position:absolute;left:0;bottom:0;height:5px;background:var(--pri)}
+#layar aside{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto}
+#layar aside h3{margin:0 0 8px;font-size:1.1rem}
+#layar ul{list-style:none;margin:0;padding:0}
+#layar li{padding:3px 0;border-bottom:1px solid var(--line)}
+.lBar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@media(max-width:800px){.lBody{grid-template-columns:1fr}}
+.nav{display:inline-block;color:var(--pri);text-decoration:none;font-weight:600;margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+<a class="nav" href="index.html">&larr; Menu</a>
+<h1>Soal dan kuis</h1>
+<p class="sub">Buat soal, jalankan kuis kartu, nilai masuk ke Nilai Keterampilan di Agenda Guru.</p>
+
+<section id="s0" class="hidden">
+  <h2>Masuk</h2>
+  <label for="kunci">Kata sandi (sama dengan KUNCI di Apps Script)</label>
+  <input id="kunci" type="password" autocomplete="current-password">
+  <div class="row"><button id="bMasuk">Masuk</button></div>
+  <div id="m0" class="msg"></div>
+</section>
+
+<div id="app" class="hidden">
+<section>
+  <h2>1. Pilih kelas dan kolom nilai</h2>
+  <div class="grid">
+    <div><label for="kelas">Kelas</label><select id="kelas"></select></div>
+    <div><label for="smt">Semester</label><select id="smt"><option>Semester 1</option><option>Semester 2</option></select></div>
+    <div><label for="uh">Masuk ke kolom</label><select id="uh"></select></div>
+    <div><label for="guru">Nama guru</label><input id="guru" placeholder="Nama dan gelar"></div>
+  </div>
+  <div id="m1" class="msg"></div>
+</section>
+
+<section>
+  <h2>2. Soal</h2>
+  <div class="grid">
+    <div><label for="topik">Topik</label><input id="topik" placeholder="mis. Getaran dan gelombang"></div>
+    <div><label for="jenjang">Jenjang</label><input id="jenjang" value="kelas 8 SMP"></div>
+    <div><label for="jml">Jumlah soal</label><input id="jml" type="number" min="1" max="20" value="5"></div>
+  </div>
+  <div class="row"><button id="bAI">Buat soal dengan AI</button><span id="m2" class="msg"></span></div>
+  <div class="row"><select id="bankSel" style="flex:1;min-width:200px"><option value="">Soal tersimpan</option></select><button id="bMuat" class="alt">Pakai</button><button id="bHapus" class="alt">Hapus</button></div>
+  <div id="soal"></div>
+  <div id="simpanBox" class="row hidden"><input id="judul" placeholder="Judul soal" style="flex:1;min-width:200px"><button id="bSimpanSoal">Simpan soal</button></div>
+</section>
+
+<section>
+  <h2>3. Jawaban siswa</h2>
+  <div class="row" style="margin:0 0 10px"><button id="bSesi">Mulai sesi kamera</button></div>
+  <p class="sub">Ketuk kotak untuk mengganti jawaban: A, B, C, D, lalu kosong. Siswa yang semua kotaknya kosong tidak dikirim.</p>
+  <div class="wrap"><table id="tabel"></table></div>
+</section>
+
+<section>
+  <h2>4. Kirim ke Agenda Guru</h2>
+  <label><input id="timpa" type="checkbox" style="width:auto"> Timpa nilai yang sudah ada di kolom itu</label>
+  <div class="row"><button id="bKirim">Kirim nilai</button></div>
+  <div id="m4" class="msg"></div>
+</section>
+</div>
+</main>
+
+<div id="layar" class="hidden">
+  <div class="lTop"><div>Kode sesi <b id="kode"></b></div><div>Buka <b style="font-size:1.1rem;letter-spacing:0">scan.html</b> di HP, masukkan kode ini</div></div>
+  <div class="lBody">
+    <div class="lSoal"><div id="lNo" class="sub"></div><div id="lQ"></div><div id="lOps"></div></div>
+    <aside><h3>Sudah menjawab: <span id="lJml"></span></h3><ul id="lDaftar"></ul></aside>
+  </div>
+  <div class="lBar"><button id="lPrev" class="alt">Sebelumnya</button><button id="lHasil" class="alt">Tampilkan hasil</button><button id="lNext">Berikutnya</button><button id="lSelesai" class="alt">Selesai sesi</button></div>
+</div>
+<script>
+const URL_API='https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
+const $=id=>document.getElementById(id);
+const OPS=['A','B','C','D',''];
+let KEY='',soal=[],siswa=[],jawab=[];
+
+function simpanLokal(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function bacaLokal(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+function pesan(id,t,cls){const e=$(id);e.textContent=t;e.className='msg '+(cls||'')}
+
+async function api(action,p){
+  const r=await fetch(URL_API,{method:'POST',body:JSON.stringify(Object.assign({action,kunci:KEY},p||{}))});
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.error);
+  return j.data;
+}
+
+async function masuk(){
+  KEY=$('kunci').value;
+  pesan('m0','Memeriksa...');
+  try{
+    const kelas=await api('kelas');
+    simpanLokal('kunci',KEY);
+    $('s0').classList.add('hidden');$('app').classList.remove('hidden');
+    $('kelas').innerHTML=kelas.map(k=>`<option>${k}</option>`).join('');
+    muatBank();await muatKelas();
+  }catch(e){pesan('m0',e.message==='Kunci salah'?'Kata sandi salah.':'Gagal terhubung: '+e.message,'err')}
+}
+
+async function muatKelas(){
+  pesan('m1','Memuat siswa dan status kolom...');
+  try{
+    siswa=await api('siswa',{kelas:$('kelas').value});
+    jawab=siswa.map(()=>soal.map(()=>''));
+    renderTabel();
+    await muatStatus();
+  }catch(e){pesan('m1',e.message,'err')}
+}
+
+async function muatStatus(){
+  try{
+    const st=await api('status',{kelas:$('kelas').value,semester:$('smt').value});
+    const pilih=$('uh').value;
+    $('uh').innerHTML=Object.keys(st).map(u=>`<option value="${u}">${u} (${st[u]?'terisi '+st[u]+' siswa':'kosong'})</option>`).join('');
+    if(pilih)$('uh').value=pilih;
+    else{const kosong=Object.keys(st).find(u=>!st[u]);if(kosong)$('uh').value=kosong}
+    pesan('m1',siswa.length+' siswa di kelas ini.');
+  }catch(e){pesan('m1',e.message,'err')}
+}
+
+async function buatSoal(){
+  const topik=$('topik').value.trim();
+  if(!topik){pesan('m2','Isi topik dulu.','err');return}
+  $('bAI').disabled=true;pesan('m2','AI sedang membuat soal...');
+  try{
+    soal=await api('buatSoal',{topik,jenjang:$('jenjang').value,jumlah:+$('jml').value});
+    jawab=siswa.map(()=>soal.map(()=>''));
+    renderSoal();renderTabel();pesan('m2',soal.length+' soal siap. Periksa kunci jawabannya.','good');$('simpanBox').classList.remove('hidden');$('judul').value=topik+' - '+$('jenjang').value;
+  }catch(e){pesan('m2','Gagal: '+e.message,'err')}
+  $('bAI').disabled=false;
+}
+
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+function renderSoal(){
+  $('soal').innerHTML=soal.map((s,i)=>`<div class="soal"><b>${i+1}. ${esc(s.soal)}</b>
+  <small>A. ${esc(s.A)} &nbsp; B. ${esc(s.B)} &nbsp; C. ${esc(s.C)} &nbsp; D. ${esc(s.D)}</small><br>
+  <label style="display:inline">Kunci:</label>
+  <select data-i="${i}" class="kunciSel">${['A','B','C','D'].map(x=>`<option${s.kunci===x?' selected':''}>${x}</option>`).join('')}</select></div>`).join('');
+  document.querySelectorAll('.kunciSel').forEach(e=>e.onchange=()=>{soal[+e.dataset.i].kunci=e.value;renderTabel()});
+}
+
+function skor(i){
+  const isi=jawab[i].filter(Boolean).length;
+  if(!isi)return null;
+  const benar=jawab[i].filter((j,q)=>j&&j===soal[q].kunci).length;
+  return {benar,nilai:Math.round(benar/soal.length*100)};
+}
+
+function renderTabel(){
+  if(!soal.length){$('tabel').innerHTML='<tr><td>Buat soal dulu di langkah 2.</td></tr>';return}
+  let h='<tr><th class="n" style="text-align:left">Nama</th>'+soal.map((_,q)=>`<th>${q+1}</th>`).join('')+'<th>Nilai</th></tr>';
+  siswa.forEach((s,i)=>{
+    h+=`<tr><td class="n" title="${esc(s.nama)}">${esc(s.nama)}</td>`;
+    soal.forEach((q,k)=>{
+      const j=jawab[i][k],c=j?(j===q.kunci?'ok':'no'):'';
+      h+=`<td><button class="${c}" data-i="${i}" data-q="${k}" aria-label="${esc(s.nama)} soal ${k+1}">${j||'·'}</button></td>`;
+    });
+    const sk=skor(i);
+    h+=`<td id="n${i}"><b>${sk?sk.nilai:''}</b></td></tr>`;
+  });
+  $('tabel').innerHTML=h;
+}
+
+$('tabel').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const i=+b.dataset.i,q=+b.dataset.q;
+  jawab[i][q]=OPS[(OPS.indexOf(jawab[i][q])+1)%OPS.length];
+  const j=jawab[i][q];
+  b.textContent=j||'·';
+  b.className=j?(j===soal[q].kunci?'ok':'no'):'';
+  const sk=skor(i);$('n'+i).innerHTML='<b>'+(sk?sk.nilai:'')+'</b>';
+});
+
+async function kirim(){
+  const guru=$('guru').value.trim();
+  if(!guru){pesan('m4','Isi nama guru di langkah 1.','err');return}
+  const rows=[];
+  siswa.forEach((s,i)=>{const sk=skor(i);if(sk)rows.push({nisn:s.nisn,nama:s.nama,nilai:sk.nilai})});
+  if(!rows.length){pesan('m4','Belum ada jawaban yang diisi.','err');return}
+  const uh=$('uh').value;
+  if(!confirm('Kirim '+rows.length+' nilai ke '+uh+' kelas '+$('kelas').value+'?'))return;
+  simpanLokal('guru',guru);
+  $('bKirim').disabled=true;pesan('m4','Mengirim...');
+  try{
+    const r=await api('simpan',{kelas:$('kelas').value,semester:$('smt').value,kolUH:uh,guru,rows,timpa:$('timpa').checked});
+    let t=r.ditulis+' nilai ditulis, '+r.baruDitambah+' baris baru.';
+    if(r.dilewati.length)t+=' Dilewati karena sudah terisi: '+r.dilewati.join(', ')+'.';
+    pesan('m4',t,'good');
+    muatStatus();
+  }catch(e){pesan('m4','Gagal: '+e.message,'err')}
+  $('bKirim').disabled=false;
+}
+
+$('bMasuk').onclick=masuk;
+$('kunci').addEventListener('keydown',e=>{if(e.key==='Enter')masuk()});
+$('bAI').onclick=buatSoal;
+$('bKirim').onclick=kirim;
+$('kelas').onchange=muatKelas;
+$('smt').onchange=muatStatus;
+$('guru').value=bacaLokal('guru');
+setTimeout(()=>{const k=bacaLokal('kunci');if(!k){location.replace('index.html');return}$('kunci').value=k;masuk().then(()=>{if($('app').classList.contains('hidden'))location.replace('index.html')})},0);
+
+const DB='https://khafaclick-default-rtdb.asia-southeast1.firebasedatabase.app';
+let kode='',qs=0,fb={},poll=null,tampil=false;
+function jwb(qi){const j=fb.jawab&&fb.jawab['q'+qi];const o={};if(j)Object.keys(j).forEach(k=>{if(j[k])o[+k.slice(1)]=j[k]});return o}
+async function mulaiSesi(){
+  if(!soal.length||!siswa.length){pesan('m4','Buat soal dan pilih kelas dulu.','err');return}
+  kode=String(Math.floor(1000+Math.random()*9000));qs=0;tampil=false;fb={};
+  try{
+    await fetch(`${DB}/sesi/${kode}.json`,{method:'PUT',body:JSON.stringify({state:{q:0,n:siswa.length,jml:soal.length}})});
+  }catch(e){pesan('m4','Gagal terhubung ke Firebase: '+e.message,'err');return}
+  $('kode').textContent=kode;$('layar').classList.remove('hidden');
+  renderLayar();poll=setInterval(ambil,1000);
+}
+async function ambil(){
+  try{
+    const d=await (await fetch(`${DB}/sesi/${kode}.json`)).json();
+    if(!d)return;fb=d;
+    if(d.state&&d.state.q!==qs){qs=d.state.q;tampil=false}
+    renderLayar();
+  }catch(e){}
+}
+function renderLayar(){
+  const s=soal[qs],a=jwb(qs),nos=Object.keys(a).map(Number).sort((x,y)=>x-y);
+  $('lNo').textContent='Soal '+(qs+1)+' dari '+soal.length;
+  $('lQ').textContent=s.soal;
+  const cnt={A:0,B:0,C:0,D:0};nos.forEach(k=>{if(cnt[a[k]]!==undefined)cnt[a[k]]++});
+  $('lOps').innerHTML=['A','B','C','D'].map(h=>`<div class="op${tampil&&s.kunci===h?' k':''}"><i>${h}.</i><span>${esc(s[h])}</span>${tampil?`<b style="margin-left:auto">${cnt[h]}</b><span class="bar" style="width:${nos.length?cnt[h]/nos.length*100:0}%"></span>`:''}</div>`).join('');
+  $('lJml').textContent=nos.length+' / '+siswa.length;
+  $('lDaftar').innerHTML=nos.map(k=>`<li>${esc(siswa[k-1]?siswa[k-1].nama:'Kartu '+k)}</li>`).join('');
+  $('lHasil').textContent=tampil?'Sembunyikan hasil':'Tampilkan hasil';
+  $('lPrev').disabled=qs===0;$('lNext').disabled=qs>=soal.length-1;
+}
+async function pindah(d){
+  qs+=d;tampil=false;renderLayar();
+  try{await fetch(`${DB}/sesi/${kode}/state.json`,{method:'PATCH',body:JSON.stringify({q:qs})})}catch(e){}
+}
+async function selesaiSesi(){
+  if(!confirm('Akhiri sesi? Jawaban dari kamera akan masuk ke tabel.'))return;
+  clearInterval(poll);await ambil();
+  let masuk=0;
+  soal.forEach((_,qi)=>{const a=jwb(qi);Object.keys(a).forEach(k=>{if(jawab[k-1]){jawab[k-1][qi]=a[k];masuk++}})});
+  try{await fetch(`${DB}/sesi/${kode}.json`,{method:'DELETE'})}catch(e){}
+  $('layar').classList.add('hidden');renderTabel();
+  pesan('m4',masuk+' jawaban dari kamera masuk ke tabel. Periksa, lalu kirim nilai.','good');
+}
+$('bSesi').onclick=mulaiSesi;
+$('lPrev').onclick=()=>pindah(-1);
+$('lNext').onclick=()=>pindah(1);
+$('lHasil').onclick=()=>{tampil=!tampil;renderLayar()};
+$('lSelesai').onclick=selesaiSesi;
+
+async function muatBank(){
+  try{
+    const d=await api('daftarSoal'),pilih=$('bankSel').value;
+    $('bankSel').innerHTML='<option value="">Soal tersimpan ('+d.length+')</option>'+d.map(x=>`<option value="${x.id}">${esc(x.judul)} - ${x.jumlah} soal, ${esc(x.waktu)}</option>`).join('');
+    $('bankSel').value=pilih;
+  }catch(e){}
+}
+async function simpanSoal(){
+  const judul=$('judul').value.trim();
+  if(!judul){pesan('m2','Isi judul soal dulu.','err');return}
+  $('bSimpanSoal').disabled=true;
+  try{
+    await api('simpanSoal',{judul,topik:$('topik').value,jenjang:$('jenjang').value,soal});
+    pesan('m2','Soal tersimpan.','good');$('simpanBox').classList.add('hidden');muatBank();
+  }catch(e){pesan('m2','Gagal menyimpan: '+e.message,'err')}
+  $('bSimpanSoal').disabled=false;
+}
+async function pakaiSoal(){
+  const id=$('bankSel').value;if(!id){pesan('m2','Pilih soal tersimpan dulu.','err');return}
+  pesan('m2','Memuat soal...');
+  try{
+    const d=await api('ambilSoal',{id});
+    soal=d.soal;$('topik').value=d.topik||'';if(d.jenjang)$('jenjang').value=d.jenjang;
+    jawab=siswa.map(()=>soal.map(()=>''));
+    renderSoal();renderTabel();$('simpanBox').classList.add('hidden');
+    pesan('m2','Soal "'+d.judul+'" dipakai ('+soal.length+' soal).','good');
+  }catch(e){pesan('m2','Gagal: '+e.message,'err')}
+}
+async function hapusSoal(){
+  const id=$('bankSel').value;if(!id){pesan('m2','Pilih soal tersimpan dulu.','err');return}
+  if(!confirm('Hapus soal tersimpan ini?'))return;
+  try{await api('hapusSoal',{id});$('bankSel').value='';pesan('m2','Soal dihapus.','good');muatBank()}
+  catch(e){pesan('m2','Gagal: '+e.message,'err')}
+}
+$('bSimpanSoal').onclick=simpanSoal;$('bMuat').onclick=pakaiSoal;$('bHapus').onclick=hapusSoal;
+</script>
+</body>
+</html>
