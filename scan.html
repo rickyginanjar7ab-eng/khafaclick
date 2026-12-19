@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pemindai - KhafaClick</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#10201d;color:#e6f1ee;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.box{max-width:420px;margin:0 auto;padding:20px}
+h1{font-size:1.4rem;margin:8px 0}
+input,select{width:100%;padding:12px;border:1px solid #2c4540;border-radius:8px;background:#182b27;color:inherit;font:inherit;font-size:1.4rem;letter-spacing:.2em;text-align:center}
+select{font-size:1rem;letter-spacing:0;text-align:left;padding:8px}
+button{padding:12px 18px;border:0;border-radius:8px;background:#2dd4bf;color:#06201c;font:inherit;font-weight:700;cursor:pointer}
+button.alt{background:transparent;color:#2dd4bf;border:1px solid #2dd4bf}
+:focus-visible{outline:3px solid #2dd4bf;outline-offset:2px}
+.msg{margin-top:12px;font-size:.95rem}.err{color:#fca5a5}
+.hidden{display:none}
+#cam{display:flex;flex-direction:column;height:100dvh}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;gap:8px;font-size:1rem}
+.bar b{font-size:1.2rem}
+canvas{width:100%;flex:1;min-height:0;object-fit:contain;background:#000}
+.btm{display:flex;gap:8px;padding:10px 12px;align-items:center}
+.btm button{flex:1}
+.btm select{flex:1}
+</style>
+</head>
+<body>
+<div id="s0" class="box">
+  <h1>Pemindai kartu</h1>
+  <p>Masukkan kode sesi yang tampil di layar proyektor.</p>
+  <input id="kode" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
+  <div style="margin-top:12px"><button id="bMulai" style="width:100%">Mulai memindai</button></div>
+  <div id="m0" class="msg"></div>
+</div>
+
+<div id="cam" class="hidden">
+  <div class="bar"><span id="info">Soal -</span><span>Terbaca: <b id="jml">0</b></span></div>
+  <canvas id="cv"></canvas>
+  <div class="btm">
+    <button id="bPrev" class="alt">Sebelumnya</button>
+    <button id="bNext">Berikutnya</button>
+    <select id="off" aria-label="Koreksi arah"><option value="0">Arah normal</option><option value="90">Geser 90°</option><option value="180">Geser 180°</option><option value="270">Geser 270°</option></select>
+  </div>
+  <div id="m1" class="msg" style="padding:0 12px 10px"></div>
+</div>
+<video id="vd" playsinline muted class="hidden"></video>
+
+<script>
+const DB='https://khafaclick-default-rtdb.asia-southeast1.firebasedatabase.app';
+const $=id=>document.getElementById(id);
+let kode='',q=0,n=0,jml=0,det=null,sent={},stab={},ctx,cv=$('cv');
+
+function baca(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+function simpan(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function pesan(id,t,err){$(id).textContent=t;$(id).className='msg'+(err?' err':'')}
+
+async function muatAR(){
+  const m=await import('https://esm.sh/js-aruco2@2.0.0');
+  const AR=[m.AR,m.default&&m.default.AR,m.default,m].find(x=>x&&x.Detector);
+  if(!AR)throw new Error('Pustaka penanda tidak dikenali');
+  return AR;
+}
+
+async function ambilState(){
+  const r=await fetch(`${DB}/sesi/${kode}/state.json`);
+  return r.json();
+}
+
+async function mulai(){
+  kode=$('kode').value.trim();
+  if(kode.length!==4){pesan('m0','Kode terdiri dari 4 angka.',true);return}
+  pesan('m0','Memeriksa kode...');
+  try{
+    const st=await ambilState();
+    if(!st){pesan('m0','Kode tidak ditemukan. Periksa layar proyektor.',true);return}
+    q=st.q;n=st.n;jml=st.jml;
+    const AR=await muatAR();
+    det=new AR.Detector({dictionaryName:'ARUCO_MIP_36h12',maxHammingDistance:4});
+    const vd=$('vd');
+    vd.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+    await vd.play();
+    try{await navigator.wakeLock.request('screen')}catch(e){}
+    $('s0').classList.add('hidden');$('cam').classList.remove('hidden');
+    $('off').value=baca('off')||'0';
+    ctx=cv.getContext('2d',{willReadFrequently:true});
+    infoSoal();setInterval(sinkron,1500);loop();
+  }catch(e){pesan('m0','Gagal: '+(e.name==='NotAllowedError'?'izin kamera ditolak.':e.message),true)}
+}
+
+function infoSoal(){$('info').textContent='Soal '+(q+1)+' dari '+jml;$('jml').textContent=Object.keys(sent).length}
+
+async function sinkron(){
+  try{
+    const st=await ambilState();
+    if(st&&st.q!==q){q=st.q;sent={};stab={};infoSoal()}
+  }catch(e){}
+}
+
+async function geser(d){
+  const baru=q+d;
+  if(baru<0||baru>=jml)return;
+  q=baru;sent={};stab={};infoSoal();
+  try{await fetch(`${DB}/sesi/${kode}/state.json`,{method:'PATCH',body:JSON.stringify({q:baru})})}catch(e){}
+}
+
+function huruf(c,off){
+  const a=Math.atan2(c[1].y-c[0].y,c[1].x-c[0].x)*180/Math.PI;
+  const k=Math.floor(((a+off+360+45)%360)/90)%4;
+  return ['A','D','C','B'][k];
+}
+
+async function kirim(no,h){
+  sent[no]=h;infoSoal();
+  try{await fetch(`${DB}/sesi/${kode}/jawab/q${q}/s${no}.json`,{method:'PUT',body:JSON.stringify(h)})}
+  catch(e){delete sent[no];pesan('m1','Gagal mengirim, periksa sinyal.',true)}
+}
+
+function loop(){
+  const vd=$('vd');
+  if(vd.readyState>=2&&vd.videoWidth){
+    const sc=Math.min(1,960/vd.videoWidth),W=Math.round(vd.videoWidth*sc),H=Math.round(vd.videoHeight*sc);
+    if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+    ctx.drawImage(vd,0,0,W,H);
+    let ms=[];
+    try{ms=det.detect(ctx.getImageData(0,0,W,H))}catch(e){}
+    const off=+$('off').value;
+    ctx.lineWidth=4;ctx.font='bold 34px system-ui';
+    ms.forEach(m=>{
+      if(m.id<1||m.id>n)return;
+      const h=huruf(m.corners,off),c=m.corners;
+      const s=stab[m.id]=stab[m.id]&&stab[m.id].h===h?{h,c:stab[m.id].c+1}:{h,c:1};
+      if(s.c>=3&&sent[m.id]!==h)kirim(m.id,h);
+      ctx.strokeStyle=sent[m.id]===h?'#22c55e':'#facc15';
+      ctx.beginPath();ctx.moveTo(c[0].x,c[0].y);for(let i=1;i<4;i++)ctx.lineTo(c[i].x,c[i].y);ctx.closePath();ctx.stroke();
+      ctx.fillStyle=ctx.strokeStyle;ctx.fillText(m.id+' '+h,c[0].x,c[0].y-8);
+    });
+  }
+  setTimeout(loop,50);
+}
+
+$('bMulai').onclick=mulai;
+$('kode').addEventListener('keydown',e=>{if(e.key==='Enter')mulai()});
+$('bPrev').onclick=()=>geser(-1);
+$('bNext').onclick=()=>geser(1);
+$('off').onchange=()=>simpan('off',$('off').value);
+</script>
+</body>
+</html>

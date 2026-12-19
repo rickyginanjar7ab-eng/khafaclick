@@ -35,6 +35,23 @@ td button{width:34px;height:34px;padding:0;background:var(--bg);color:var(--ink)
 td button.ok{background:var(--ok);color:var(--okt);border-color:var(--okt)}
 td button.no{background:var(--no);color:var(--not);border-color:var(--not)}
 .hidden{display:none}
+#layar{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding:18px;gap:14px}
+#layar.hidden{display:none}
+.lTop{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.lTop b{font-size:1.6rem;letter-spacing:.1em}
+.lBody{flex:1;display:grid;grid-template-columns:2fr 1fr;gap:18px;min-height:0}
+.lSoal{overflow:auto}
+#lQ{font-size:clamp(1.5rem,3vw,2.6rem);line-height:1.25;margin:8px 0 18px}
+.op{display:flex;gap:14px;align-items:center;font-size:clamp(1.1rem,2.2vw,1.9rem);padding:10px 14px;border:2px solid var(--line);border-radius:10px;margin-bottom:10px;position:relative}
+.op i{font-style:normal;font-weight:800;min-width:2ch}
+.op.k{background:var(--ok);border-color:var(--okt)}
+.op .bar{position:absolute;left:0;bottom:0;height:5px;background:var(--pri)}
+#layar aside{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto}
+#layar aside h3{margin:0 0 8px;font-size:1.1rem}
+#layar ul{list-style:none;margin:0;padding:0}
+#layar li{padding:3px 0;border-bottom:1px solid var(--line)}
+.lBar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@media(max-width:800px){.lBody{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -75,6 +92,7 @@ td button.no{background:var(--no);color:var(--not);border-color:var(--not)}
 
 <section>
   <h2>3. Jawaban siswa</h2>
+  <div class="row" style="margin:0 0 10px"><button id="bSesi">Mulai sesi kamera</button></div>
   <p class="sub">Ketuk kotak untuk mengganti jawaban: A, B, C, D, lalu kosong. Siswa yang semua kotaknya kosong tidak dikirim.</p>
   <div class="wrap"><table id="tabel"></table></div>
 </section>
@@ -88,6 +106,14 @@ td button.no{background:var(--no);color:var(--not);border-color:var(--not)}
 </div>
 </main>
 
+<div id="layar" class="hidden">
+  <div class="lTop"><div>Kode sesi <b id="kode"></b></div><div>Buka <b style="font-size:1.1rem;letter-spacing:0">scan.html</b> di HP, masukkan kode ini</div></div>
+  <div class="lBody">
+    <div class="lSoal"><div id="lNo" class="sub"></div><div id="lQ"></div><div id="lOps"></div></div>
+    <aside><h3>Sudah menjawab: <span id="lJml"></span></h3><ul id="lDaftar"></ul></aside>
+  </div>
+  <div class="lBar"><button id="lPrev" class="alt">Sebelumnya</button><button id="lHasil" class="alt">Tampilkan hasil</button><button id="lNext">Berikutnya</button><button id="lSelesai" class="alt">Selesai sesi</button></div>
+</div>
 <script>
 const URL_API='https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
 const $=id=>document.getElementById(id);
@@ -220,6 +246,56 @@ $('kelas').onchange=muatKelas;
 $('smt').onchange=muatStatus;
 $('guru').value=bacaLokal('guru');
 $('kunci').value=bacaLokal('kunci');
+
+const DB='https://khafaclick-default-rtdb.asia-southeast1.firebasedatabase.app';
+let kode='',qs=0,fb={},poll=null,tampil=false;
+function jwb(qi){const j=fb.jawab&&fb.jawab['q'+qi];const o={};if(j)Object.keys(j).forEach(k=>{if(j[k])o[+k.slice(1)]=j[k]});return o}
+async function mulaiSesi(){
+  if(!soal.length||!siswa.length){pesan('m4','Buat soal dan pilih kelas dulu.','err');return}
+  kode=String(Math.floor(1000+Math.random()*9000));qs=0;tampil=false;fb={};
+  try{
+    await fetch(`${DB}/sesi/${kode}.json`,{method:'PUT',body:JSON.stringify({state:{q:0,n:siswa.length,jml:soal.length}})});
+  }catch(e){pesan('m4','Gagal terhubung ke Firebase: '+e.message,'err');return}
+  $('kode').textContent=kode;$('layar').classList.remove('hidden');
+  renderLayar();poll=setInterval(ambil,1000);
+}
+async function ambil(){
+  try{
+    const d=await (await fetch(`${DB}/sesi/${kode}.json`)).json();
+    if(!d)return;fb=d;
+    if(d.state&&d.state.q!==qs){qs=d.state.q;tampil=false}
+    renderLayar();
+  }catch(e){}
+}
+function renderLayar(){
+  const s=soal[qs],a=jwb(qs),nos=Object.keys(a).map(Number).sort((x,y)=>x-y);
+  $('lNo').textContent='Soal '+(qs+1)+' dari '+soal.length;
+  $('lQ').textContent=s.soal;
+  const cnt={A:0,B:0,C:0,D:0};nos.forEach(k=>{if(cnt[a[k]]!==undefined)cnt[a[k]]++});
+  $('lOps').innerHTML=['A','B','C','D'].map(h=>`<div class="op${tampil&&s.kunci===h?' k':''}"><i>${h}.</i><span>${esc(s[h])}</span>${tampil?`<b style="margin-left:auto">${cnt[h]}</b><span class="bar" style="width:${nos.length?cnt[h]/nos.length*100:0}%"></span>`:''}</div>`).join('');
+  $('lJml').textContent=nos.length+' / '+siswa.length;
+  $('lDaftar').innerHTML=nos.map(k=>`<li>${esc(siswa[k-1]?siswa[k-1].nama:'Kartu '+k)}</li>`).join('');
+  $('lHasil').textContent=tampil?'Sembunyikan hasil':'Tampilkan hasil';
+  $('lPrev').disabled=qs===0;$('lNext').disabled=qs>=soal.length-1;
+}
+async function pindah(d){
+  qs+=d;tampil=false;renderLayar();
+  try{await fetch(`${DB}/sesi/${kode}/state.json`,{method:'PATCH',body:JSON.stringify({q:qs})})}catch(e){}
+}
+async function selesaiSesi(){
+  if(!confirm('Akhiri sesi? Jawaban dari kamera akan masuk ke tabel.'))return;
+  clearInterval(poll);await ambil();
+  let masuk=0;
+  soal.forEach((_,qi)=>{const a=jwb(qi);Object.keys(a).forEach(k=>{if(jawab[k-1]){jawab[k-1][qi]=a[k];masuk++}})});
+  try{await fetch(`${DB}/sesi/${kode}.json`,{method:'DELETE'})}catch(e){}
+  $('layar').classList.add('hidden');renderTabel();
+  pesan('m4',masuk+' jawaban dari kamera masuk ke tabel. Periksa, lalu kirim nilai.','good');
+}
+$('bSesi').onclick=mulaiSesi;
+$('lPrev').onclick=()=>pindah(-1);
+$('lNext').onclick=()=>pindah(1);
+$('lHasil').onclick=()=>{tampil=!tampil;renderLayar()};
+$('lSelesai').onclick=selesaiSesi;
 </script>
 </body>
 </html>
