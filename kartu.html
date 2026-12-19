@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kartu siswa - KhafaClick</title>
+<style>
+:root{--bg:#f3f6f4;--card:#fff;--ink:#16302b;--mut:#5d7570;--line:#d5e0dc;--pri:#0f766e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0 4px}
+.ctl{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{display:block;font-size:.85rem;color:var(--mut);margin-bottom:3px}
+input,select{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;font:inherit;background:var(--bg);color:inherit}
+button{padding:9px 16px;border:0;border-radius:7px;background:var(--pri);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+button.alt{background:transparent;color:var(--pri);border:1px solid var(--pri)}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.msg{margin-top:10px;font-size:.92rem}.err{color:#b91c1c}
+.hidden{display:none}
+ol{margin:6px 0 0;padding-left:20px;color:var(--mut);font-size:.92rem}
+
+.page{display:grid;grid-template-columns:repeat(2,var(--sz));justify-content:center;gap:0;margin:0 auto 14px;background:#fff}
+.kartu{width:var(--sz);height:var(--sz);position:relative;border:1px dashed #999;background:#fff;color:#000;overflow:hidden}
+.mk{position:absolute;left:19%;top:19%;width:62%;height:62%;background:#fff}
+.mk svg{width:100%;height:100%;display:block}
+.hrf{position:absolute;font:800 calc(var(--sz)*.13)/1 system-ui,sans-serif}
+.hA{top:3%;left:50%;transform:translateX(-50%)}
+.hB{right:4%;top:50%;transform:translateY(-50%) rotate(90deg)}
+.hC{bottom:3%;left:50%;transform:translateX(-50%) rotate(180deg)}
+.hD{left:4%;top:50%;transform:translateY(-50%) rotate(-90deg)}
+.id{position:absolute;left:3%;bottom:3%;width:36%;font:600 calc(var(--sz)*.03)/1.15 system-ui,sans-serif;word-break:break-word}
+.id b{display:block;font-size:calc(var(--sz)*.07);line-height:1}
+@page{size:A4;margin:.5cm}
+@media print{
+  body{background:#fff}main{max-width:none;padding:0}
+  .ctl,h1,.info{display:none!important}
+  .page{margin:0;break-after:page}
+  .page:last-child{break-after:auto}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Kartu siswa</h1>
+
+<div id="s0" class="ctl">
+  <label for="kunci">Kata sandi (sama dengan di halaman kuis)</label>
+  <input id="kunci" type="password">
+  <div class="row"><button id="bMasuk">Masuk</button></div>
+</div>
+
+<div id="app" class="ctl hidden">
+  <div class="grid">
+    <div><label for="kelas">Kelas</label><select id="kelas"></select></div>
+    <div><label for="per">Kartu per lembar A4</label><select id="per"><option value="4">4 kartu (10 cm)</option><option value="6">6 kartu (9,2 cm)</option></select></div>
+    <div><label for="mode">Yang dibuat</label><select id="mode"><option value="3">3 kartu pertama (uji coba)</option><option value="all">Semua siswa</option></select></div>
+  </div>
+  <div class="row"><button id="bBuat">Buat kartu</button><button id="bCetak" class="alt hidden">Cetak</button></div>
+  <ol class="info">
+    <li>Cetak berwarna atau hitam-putih, skala 100%, tanpa "Fit to page".</li>
+    <li>Gunting di garis putus-putus. Sebaiknya dilaminating agar tidak melengkung.</li>
+    <li>Siswa memegang kartu sehingga <b>huruf jawabannya berada di atas</b>.</li>
+  </ol>
+</div>
+<div id="msg" class="msg"></div>
+<div id="out"></div>
+</main>
+
+<script>
+const URL_API='https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
+const $=id=>document.getElementById(id);
+let KEY='',AR=null,siswa=[];
+
+function simpan(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function baca(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
+function pesan(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err':'')}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+async function api(action,p){
+  const r=await fetch(URL_API,{method:'POST',body:JSON.stringify(Object.assign({action,kunci:KEY},p||{}))});
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.error);
+  return j.data;
+}
+
+async function muatAR(){
+  if(AR)return AR;
+  const m=await import('https://esm.sh/js-aruco2@2.0.0');
+  AR=[m.AR,m.default&&m.default.AR,m.default,m].find(x=>x&&x.Dictionary);
+  if(!AR)throw new Error('Pustaka penanda tidak dikenali');
+  return AR;
+}
+
+async function masuk(){
+  KEY=$('kunci').value;pesan('Memeriksa...');
+  try{
+    const kelas=await api('kelas');
+    simpan('kunci',KEY);
+    $('kelas').innerHTML=kelas.map(k=>`<option>${k}</option>`).join('');
+    $('s0').classList.add('hidden');$('app').classList.remove('hidden');pesan('');
+  }catch(e){pesan(e.message==='Kunci salah'?'Kata sandi salah.':'Gagal terhubung: '+e.message,true)}
+}
+
+async function buat(){
+  pesan('Menyiapkan kartu...');$('out').innerHTML='';$('bCetak').classList.add('hidden');
+  try{
+    const lib=await muatAR();
+    const dict=new lib.Dictionary('ARUCO_MIP_36h12');
+    siswa=await api('siswa',{kelas:$('kelas').value});
+    if(siswa.length>249)throw new Error('Maksimal 249 siswa per kelas.');
+    const per=+$('per').value;
+    document.documentElement.style.setProperty('--sz',per===4?'10cm':'9.2cm');
+    let daftar=siswa.map((s,i)=>({no:i+1,nama:s.nama}));
+    if($('mode').value==='3')daftar=daftar.slice(0,3);
+    let html='';
+    for(let i=0;i<daftar.length;i+=per){
+      html+='<div class="page">'+daftar.slice(i,i+per).map(s=>
+        `<div class="kartu"><div class="mk" data-id="${s.no}">${dict.generateSVG(s.no)}</div>
+        <span class="hrf hA">A</span><span class="hrf hB">B</span><span class="hrf hC">C</span><span class="hrf hD">D</span>
+        <div class="id"><b>${s.no}</b>${esc(s.nama)}</div></div>`).join('')+'</div>';
+    }
+    $('out').innerHTML=html;
+    document.querySelectorAll('.mk svg').forEach(v=>{
+      if(!v.getAttribute('viewBox')){
+        const w=parseFloat(v.getAttribute('width'))||100,h=parseFloat(v.getAttribute('height'))||100;
+        v.setAttribute('viewBox','0 0 '+w+' '+h);
+      }
+      v.removeAttribute('width');v.removeAttribute('height');
+    });
+    $('bCetak').classList.remove('hidden');
+    pesan(daftar.length+' kartu siap. Nomor kartu = urutan siswa di Agenda Guru.');
+  }catch(e){pesan('Gagal: '+e.message,true)}
+}
+
+$('bMasuk').onclick=masuk;
+$('bBuat').onclick=buat;
+$('bCetak').onclick=()=>window.print();
+$('kunci').addEventListener('keydown',e=>{if(e.key==='Enter')masuk()});
+$('kunci').value=baca('kunci');
+</script>
+</body>
+</html>
