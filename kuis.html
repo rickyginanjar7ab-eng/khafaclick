@@ -52,6 +52,9 @@ td button.no{background:var(--no);color:var(--not);border-color:var(--not)}
 #layar li{padding:3px 0;border-bottom:1px solid var(--line)}
 .lBar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 @media(max-width:800px){.lBody{grid-template-columns:1fr}}
+textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font:inherit;color:inherit;resize:vertical}
+.opsi{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px}
+.soal label{display:block}
 .nav{display:inline-block;color:var(--pri);text-decoration:none;font-weight:600;margin:4px 0}
 </style>
 </head>
@@ -183,11 +186,29 @@ async function buatSoal(){
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
 function renderSoal(){
-  $('soal').innerHTML=soal.map((s,i)=>`<div class="soal"><b>${i+1}. ${esc(s.soal)}</b>
-  <small>A. ${esc(s.A)} &nbsp; B. ${esc(s.B)} &nbsp; C. ${esc(s.C)} &nbsp; D. ${esc(s.D)}</small><br>
-  <label style="display:inline">Kunci:</label>
-  <select data-i="${i}" class="kunciSel">${['A','B','C','D'].map(x=>`<option${s.kunci===x?' selected':''}>${x}</option>`).join('')}</select></div>`).join('');
-  document.querySelectorAll('.kunciSel').forEach(e=>e.onchange=()=>{soal[+e.dataset.i].kunci=e.value;renderTabel()});
+  $('soal').innerHTML=soal.map((s,i)=>`<div class="soal">
+  <label>Soal ${i+1}</label>
+  <textarea class="ed" data-i="${i}" data-f="soal" rows="2">${esc(s.soal)}</textarea>
+  <div class="opsi">${['A','B','C','D'].map(h=>`<div><label>${h}</label><input class="ed" data-i="${i}" data-f="${h}" value="${esc(s[h])}"></div>`).join('')}</div>
+  <div class="row" style="margin-top:8px"><label style="margin:0">Kunci:</label>
+  <select data-i="${i}" class="kunciSel">${['A','B','C','D'].map(x=>`<option${s.kunci===x?' selected':''}>${x}</option>`).join('')}</select>
+  <button class="alt hps" data-i="${i}" style="margin-left:auto">Hapus soal</button></div></div>`).join('')
+  +'<div class="row"><button id="bTambah" class="alt">+ Tambah soal manual</button></div>';
+  document.querySelectorAll('.ed').forEach(e=>e.oninput=()=>{
+    soal[+e.dataset.i][e.dataset.f]=e.value;
+    $('simpanBox').classList.remove('hidden');
+    if(!$('judul').value)$('judul').value=$('topik').value+' - '+$('jenjang').value;
+  });
+  document.querySelectorAll('.kunciSel').forEach(e=>e.onchange=()=>{soal[+e.dataset.i].kunci=e.value;renderTabel();$('simpanBox').classList.remove('hidden')});
+  document.querySelectorAll('.hps').forEach(e=>e.onclick=()=>{
+    if(!confirm('Hapus soal nomor '+(+e.dataset.i+1)+'?'))return;
+    soal.splice(+e.dataset.i,1);jawab.forEach(r=>r.splice(+e.dataset.i,1));
+    renderSoal();renderTabel();$('simpanBox').classList.remove('hidden');
+  });
+  $('bTambah').onclick=()=>{
+    soal.push({soal:'',A:'',B:'',C:'',D:'',kunci:'A'});jawab.forEach(r=>r.push(''));
+    renderSoal();renderTabel();$('simpanBox').classList.remove('hidden');
+  };
 }
 
 function skor(i){
