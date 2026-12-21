@@ -62,7 +62,7 @@ textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;b
 <main>
 <a class="nav" href="index.html">&larr; Menu</a>
 <h1>Soal dan kuis</h1>
-<p class="sub">Buat soal, jalankan kuis kartu, nilai masuk ke Nilai Keterampilan di Agenda Guru.</p>
+<p class="sub">Buat soal, jalankan kuis kartu, nilai masuk ke Nilai Pengetahuan atau Nilai Keterampilan di Agenda Guru, sesuai mata pelajaran.</p>
 
 <section id="s0" class="hidden">
   <h2>Masuk</h2>
@@ -78,6 +78,8 @@ textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;b
   <div class="grid">
     <div><label for="kelas">Kelas</label><select id="kelas"></select></div>
     <div><label for="smt">Semester</label><select id="smt"><option>Semester 1</option><option>Semester 2</option></select></div>
+    <div><label for="jenis">Masuk ke nilai</label><select id="jenis"><option value="pengetahuan">Nilai Pengetahuan</option><option value="keterampilan">Nilai Keterampilan</option></select></div>
+    <div><label for="mapel">Mata pelajaran</label><input id="mapel" list="dMapel" placeholder="Pilih atau ketik"><datalist id="dMapel"></datalist></div>
     <div><label for="uh">Masuk ke kolom</label><select id="uh"></select></div>
     <div><label for="guru">Nama guru</label><input id="guru" placeholder="Nama dan gelar"></div>
   </div>
@@ -122,7 +124,7 @@ textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;b
   <div class="lBar"><button id="lPrev" class="alt">Sebelumnya</button><button id="lHasil" class="alt">Tampilkan hasil</button><button id="lNext">Berikutnya</button><button id="lSelesai" class="alt">Selesai sesi</button></div>
 </div>
 <script>
-const URL_API='https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
+const URL_API=(()=>{try{return localStorage.getItem('urlApi')}catch(e){return null}})()||'https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
 const $=id=>document.getElementById(id);
 const OPS=['A','B','C','D',''];
 let KEY='',soal=[],siswa=[],jawab=[];
@@ -146,7 +148,7 @@ async function masuk(){
     simpanLokal('kunci',KEY);
     $('s0').classList.add('hidden');$('app').classList.remove('hidden');
     $('kelas').innerHTML=kelas.map(k=>`<option>${k}</option>`).join('');
-    muatBank();await muatKelas();
+    muatBank();muatMapel();await muatKelas();
   }catch(e){pesan('m0',e.message==='Kunci salah'?'Kata sandi salah.':'Gagal terhubung: '+e.message,'err')}
 }
 
@@ -160,15 +162,24 @@ async function muatKelas(){
   }catch(e){pesan('m1',e.message,'err')}
 }
 
+let adaMapel=true;
 async function muatStatus(){
   try{
-    const st=await api('status',{kelas:$('kelas').value,semester:$('smt').value});
-    const pilih=$('uh').value;
-    $('uh').innerHTML=Object.keys(st).map(u=>`<option value="${u}">${u} (${st[u]?'terisi '+st[u]+' siswa':'kosong'})</option>`).join('');
-    if(pilih)$('uh').value=pilih;
-    else{const kosong=Object.keys(st).find(u=>!st[u]);if(kosong)$('uh').value=kosong}
-    pesan('m1',siswa.length+' siswa di kelas ini.');
+    const mapel=$('mapel').value.trim();
+    const st=await api('statusNilai',{jenis:$('jenis').value,kelas:$('kelas').value,semester:$('smt').value,mapel});
+    adaMapel=st.adaMapel;
+    const pilih=$('uh').value,ks=Object.keys(st.status);
+    $('uh').innerHTML=ks.map(u=>{const n=st.status[u];return `<option value="${u}"${n<0?' disabled':''}>${u} (${n<0?'kolom tidak ada':n?'terisi '+n+' siswa':'kosong'})</option>`}).join('');
+    if(pilih&&st.status[pilih]>=0)$('uh').value=pilih;
+    else{const kosong=ks.find(u=>st.status[u]===0);if(kosong)$('uh').value=kosong}
+    let t=siswa.length+' siswa di kelas ini.';
+    if(!adaMapel)t+=' Tab ini belum punya kolom Mapel, nilai dicatat tanpa mapel.';
+    else if(!mapel)t+=' Isi mata pelajaran agar status kolom akurat.';
+    pesan('m1',t);
   }catch(e){pesan('m1',e.message,'err')}
+}
+async function muatMapel(){
+  try{const d=await api('mapel');$('dMapel').innerHTML=d.map(m=>`<option value="${esc(m)}">`).join('')}catch(e){}
 }
 
 async function buatSoal(){
@@ -249,12 +260,15 @@ async function kirim(){
   const rows=[];
   siswa.forEach((s,i)=>{const sk=skor(i);if(sk)rows.push({nisn:s.nisn,nama:s.nama,nilai:sk.nilai})});
   if(!rows.length){pesan('m4','Belum ada jawaban yang diisi.','err');return}
-  const uh=$('uh').value;
-  if(!confirm('Kirim '+rows.length+' nilai ke '+uh+' kelas '+$('kelas').value+'?'))return;
-  simpanLokal('guru',guru);
+  const uh=$('uh').value,jenis=$('jenis').value,mapel=$('mapel').value.trim();
+  if(!uh){pesan('m4','Pilih kolom tujuan di langkah 1.','err');return}
+  if(adaMapel&&!mapel){pesan('m4','Isi mata pelajaran di langkah 1.','err');return}
+  const tujuan=(jenis==='pengetahuan'?'Nilai Pengetahuan':'Nilai Keterampilan')+' / '+uh+(mapel?' / '+mapel:'');
+  if(!confirm('Kirim '+rows.length+' nilai ke '+tujuan+' kelas '+$('kelas').value+'?'))return;
+  simpanLokal('guru',guru);simpanLokal('mapel',mapel);simpanLokal('jenis',jenis);
   $('bKirim').disabled=true;pesan('m4','Mengirim...');
   try{
-    const r=await api('simpan',{kelas:$('kelas').value,semester:$('smt').value,kolUH:uh,guru,rows,timpa:$('timpa').checked});
+    const r=await api('simpanNilai',{jenis,kelas:$('kelas').value,semester:$('smt').value,mapel,kolom:uh,guru,rows,timpa:$('timpa').checked});
     let t=r.ditulis+' nilai ditulis, '+r.baruDitambah+' baris baru.';
     if(r.dilewati.length)t+=' Dilewati karena sudah terisi: '+r.dilewati.join(', ')+'.';
     pesan('m4',t,'good');
@@ -357,6 +371,10 @@ async function hapusSoal(){
   catch(e){pesan('m2','Gagal: '+e.message,'err')}
 }
 $('bSimpanSoal').onclick=simpanSoal;$('bMuat').onclick=pakaiSoal;$('bHapus').onclick=hapusSoal;
+
+$('jenis').value=bacaLokal('jenis')||'pengetahuan';$('mapel').value=bacaLokal('mapel');
+$('jenis').onchange=muatStatus;
+$('mapel').onchange=()=>{simpanLokal('mapel',$('mapel').value.trim());muatStatus()};
 </script>
 </body>
 </html>

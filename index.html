@@ -42,6 +42,11 @@ button{font:inherit;cursor:pointer}
 .kt h2{margin:8px 0 2px;font-size:1.05rem;color:var(--ink)}
 .kt p{margin:0;color:var(--mut);font-size:.92rem}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.u{font:500 .9rem system-ui,sans-serif;letter-spacing:0;text-align:left}
+#set{width:min(520px,100%);animation:muncul .5s both}
+#set h2{margin:0 0 4px;font-size:1.15rem;color:var(--blue)}
+#set p{color:var(--mut);font-size:.92rem;margin:0 0 10px}
+.ok{color:#15803d!important}
 </style>
 </head>
 <body>
@@ -55,6 +60,7 @@ button{font:inherit;cursor:pointer}
   <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Masukkan PIN" aria-label="PIN">
   <button id="bMasuk" class="go">Masuk</button>
   <div id="msg" class="msg" role="alert"></div>
+  <button id="bSet1" class="ln" style="display:block;margin:0 auto">Pengaturan alamat script</button>
 </div>
 
 <div id="menu" class="hidden">
@@ -73,21 +79,35 @@ button{font:inherit;cursor:pointer}
       <h2>Scan jawaban</h2><p>Buka di HP, pindai kartu yang diangkat siswa.</p>
     </a>
   </div>
+  <button id="bSet2" class="ln">Pengaturan alamat script</button>
   <button id="bKeluar" class="ln">Keluar</button>
 </div>
 
+<div id="set" class="hidden">
+  <h2>Pengaturan alamat script</h2>
+  <p>Tempel alamat web app Apps Script (berakhiran <b>/exec</b>). Kosongkan lalu simpan untuk memakai alamat bawaan. Pengaturan ini tersimpan di browser perangkat ini.</p>
+  <input id="urlIn" class="u" type="url" placeholder="https://script.google.com/macros/s/.../exec" aria-label="Alamat script">
+  <button id="bSimpanSet" class="go">Simpan dan uji</button>
+  <button id="bBawaan" class="ln">Pakai alamat bawaan</button>
+  <button id="bTutupSet" class="ln">Kembali</button>
+  <div id="mSet" class="msg" role="status"></div>
+</div>
+
 <script>
-const URL_API='https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
+const DEF='https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
+function urlApi(){return baca('urlApi')||DEF}
 const $=id=>document.getElementById(id);
 function baca(k){try{return localStorage.getItem(k)||''}catch(e){return ''}}
 function simpan(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function hapus(k){try{localStorage.removeItem(k)}catch(e){}}
 
 async function cek(k){
-  const r=await fetch(URL_API,{method:'POST',body:JSON.stringify({action:'kelas',kunci:k})});
+  const r=await fetch(urlApi(),{method:'POST',body:JSON.stringify({action:'kelas',kunci:k})});
   return (await r.json()).ok===true;
 }
+let dalamMenu=false;
 function tampilMenu(){
+  dalamMenu=true;
   $('pinBox').classList.add('hidden');$('sapa').classList.add('hidden');
   $('menu').classList.remove('hidden');$('logo').classList.add('kecil');
 }
@@ -118,6 +138,36 @@ if(tersimpan){
     else{hapus('kunci');$('pinBox').classList.remove('hidden')}
   }).catch(()=>$('pinBox').classList.remove('hidden'));
 }
+
+function pesanSet(t,ok){const e=$('mSet');e.textContent=t;e.className='msg'+(ok?' ok':'')}
+function bukaSet(){
+  ['sapa','pinBox','menu'].forEach(id=>$(id).classList.add('hidden'));
+  $('set').classList.remove('hidden');$('urlIn').value=baca('urlApi')||'';pesanSet('');
+}
+function tutupSet(){
+  $('set').classList.add('hidden');
+  if(dalamMenu)$('menu').classList.remove('hidden');
+  else{$('sapa').classList.remove('hidden');$('pinBox').classList.remove('hidden')}
+}
+function resetLogin(){hapus('kunci');dalamMenu=false}
+async function simpanSet(){
+  const u=$('urlIn').value.trim();
+  if(!u){hapus('urlApi');resetLogin();pesanSet('Memakai alamat bawaan. Silakan masuk dengan PIN.',true);setTimeout(tutupSet,1200);return}
+  if(!/^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+\/|macros\/)s\/[\w-]+\/exec$/.test(u)){
+    pesanSet('Alamat harus berbentuk https://script.google.com/macros/s/.../exec');return}
+  pesanSet('Menguji alamat...');$('bSimpanSet').disabled=true;
+  try{
+    const r=await fetch(u,{method:'POST',body:JSON.stringify({action:'kelas',kunci:''})});
+    const j=await r.json();
+    if(typeof j.ok!=='boolean')throw new Error('bukan script');
+    simpan('urlApi',u);resetLogin();
+    pesanSet('Tersimpan. Silakan masuk dengan PIN untuk script ini.',true);setTimeout(tutupSet,1400);
+  }catch(e){pesanSet('Alamat tidak menjawab sebagai script KhafaClick. Pastikan deployment berakses "Anyone" dan alamatnya berakhiran /exec.')}
+  $('bSimpanSet').disabled=false;
+}
+$('bSet1').onclick=bukaSet;$('bSet2').onclick=bukaSet;
+$('bSimpanSet').onclick=simpanSet;$('bTutupSet').onclick=tutupSet;
+$('bBawaan').onclick=()=>{$('urlIn').value='';simpanSet()};
 </script>
 </body>
 </html>

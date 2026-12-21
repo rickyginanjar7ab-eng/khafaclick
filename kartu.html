@@ -72,7 +72,7 @@ ol{margin:6px 0 0;padding-left:20px;color:var(--mut);font-size:.92rem}
 </main>
 
 <script>
-const URL_API='https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
+const URL_API=(()=>{try{return localStorage.getItem('urlApi')}catch(e){return null}})()||'https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
 const $=id=>document.getElementById(id);
 let KEY='',AR=null,siswa=[];
 
