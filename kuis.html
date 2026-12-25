@@ -55,6 +55,9 @@ td button.no{background:var(--no);color:var(--not);border-color:var(--not)}
 textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font:inherit;color:inherit;resize:vertical}
 .opsi{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px}
 .soal label{display:block}
+.gbr{margin-top:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.gbr img{max-height:140px;max-width:100%;border:1px solid var(--line);border-radius:8px}
+#lImg{max-width:100%;max-height:38vh;border-radius:10px;margin:0 0 16px}
 .nav{display:inline-block;color:var(--pri);text-decoration:none;font-weight:600;margin:4px 0}
 </style>
 </head>
@@ -118,7 +121,7 @@ textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;b
 <div id="layar" class="hidden">
   <div class="lTop"><div>Kode sesi <b id="kode"></b></div><div>Buka <b style="font-size:1.1rem;letter-spacing:0">scan.html</b> di HP, masukkan kode ini</div></div>
   <div class="lBody">
-    <div class="lSoal"><div id="lNo" class="sub"></div><div id="lQ"></div><div id="lOps"></div></div>
+    <div class="lSoal"><div id="lNo" class="sub"></div><div id="lQ"></div><img id="lImg" alt="" style="display:none"><div id="lOps"></div></div>
     <aside><h3>Sudah menjawab: <span id="lJml"></span></h3><ul id="lDaftar"></ul></aside>
   </div>
   <div class="lBar"><button id="lPrev" class="alt">Sebelumnya</button><button id="lHasil" class="alt">Tampilkan hasil</button><button id="lNext">Berikutnya</button><button id="lSelesai" class="alt">Selesai sesi</button></div>
@@ -218,6 +221,7 @@ function renderSoal(){
   $('soal').innerHTML=soal.map((s,i)=>`<div class="soal">
   <label>Soal ${i+1}</label>
   <textarea class="ed" data-i="${i}" data-f="soal" rows="2">${esc(s.soal)}</textarea>
+  <div class="gbr">${gbrHtml(s,i)}</div>
   <div class="opsi">${['A','B','C','D'].map(h=>`<div><label>${h}</label><input class="ed" data-i="${i}" data-f="${h}" value="${esc(s[h])}"></div>`).join('')}</div>
   <div class="row" style="margin-top:8px"><label style="margin:0">Kunci:</label>
   <select data-i="${i}" class="kunciSel">${['A','B','C','D'].map(x=>`<option${s.kunci===x?' selected':''}>${x}</option>`).join('')}</select>
@@ -234,8 +238,15 @@ function renderSoal(){
     soal.splice(+e.dataset.i,1);jawab.forEach(r=>r.splice(+e.dataset.i,1));
     renderSoal();renderTabel();$('simpanBox').classList.remove('hidden');
   });
+  document.querySelectorAll('.gAdd').forEach(b=>b.onclick=()=>b.nextElementSibling.click());
+  document.querySelectorAll('.gFile').forEach(f=>f.onchange=()=>{if(f.files[0])pasangGambar(+f.dataset.i,f.files[0])});
+  document.querySelectorAll('.gDel').forEach(b=>b.onclick=()=>{const s=soal[+b.dataset.i];s._img='';s.gambar='';renderSoal();$('simpanBox').classList.remove('hidden')});
+  document.querySelectorAll('textarea.ed').forEach(t=>t.onpaste=e=>{
+    const it=[...((e.clipboardData&&e.clipboardData.items)||[])].find(x=>x.type.startsWith('image/'));
+    if(it){e.preventDefault();pasangGambar(+t.dataset.i,it.getAsFile())}
+  });
   $('bTambah').onclick=()=>{
-    soal.push({soal:'',A:'',B:'',C:'',D:'',kunci:'A'});jawab.forEach(r=>r.push(''));
+    soal.push({soal:'',A:'',B:'',C:'',D:'',kunci:'A',gambar:''});jawab.forEach(r=>r.push(''));
     renderSoal();renderTabel();$('simpanBox').classList.remove('hidden');
   };
 }
@@ -328,6 +339,8 @@ function renderLayar(){
   const s=soal[qs],a=jwb(qs),nos=Object.keys(a).map(Number).sort((x,y)=>x-y);
   $('lNo').textContent='Soal '+(qs+1)+' dari '+soal.length;
   $('lQ').textContent=s.soal;
+  const g=srcGambar(s);$('lImg').style.display=g?'block':'none';
+  if(g&&$('lImg').getAttribute('src')!==g)$('lImg').src=g;
   const cnt={A:0,B:0,C:0,D:0};nos.forEach(k=>{if(cnt[a[k]]!==undefined)cnt[a[k]]++});
   $('lOps').innerHTML=['A','B','C','D'].map(h=>`<div class="op${tampil&&s.kunci===h?' k':''}"><i>${h}.</i><span>${esc(s[h])}</span>${tampil?`<b style="margin-left:auto">${cnt[h]}</b><span class="bar" style="width:${nos.length?cnt[h]/nos.length*100:0}%"></span>`:''}</div>`).join('');
   $('lJml').textContent=nos.length+' / '+siswa.length;
@@ -366,7 +379,10 @@ async function simpanSoal(){
   if(!judul){pesan('m2','Isi judul soal dulu.','err');return}
   $('bSimpanSoal').disabled=true;
   try{
-    await api('simpanSoal',{judul,topik:$('topik').value,jenjang:$('jenjang').value,soal});
+    if(soal.some(s=>s._img&&!s.gambar))pesan('m2','Mengunggah gambar...');
+    for(const s of soal){if(s._img&&!s.gambar)s.gambar=await api('unggahGambar',{data:s._img})}
+    const bersih=soal.map(s=>{const o=Object.assign({},s);delete o._img;return o});
+    await api('simpanSoal',{judul,topik:$('topik').value,jenjang:$('jenjang').value,soal:bersih});
     pesan('m2','Soal tersimpan.','good');$('simpanBox').classList.add('hidden');muatBank();
   }catch(e){pesan('m2','Gagal menyimpan: '+e.message,'err')}
   $('bSimpanSoal').disabled=false;
@@ -395,6 +411,35 @@ $('jenis').onchange=muatStatus;
 $('mapel').onchange=()=>{simpanLokal('mapel',$('mapel').value.trim());muatStatus()};
 
 $('guru').onchange=()=>{simpanLokal('guru',$('guru').value);isiMapel();muatStatus()};
+
+function srcGambar(s){return s._img||(s.gambar?'https://drive.google.com/thumbnail?id='+s.gambar+'&sz=w1000':'')}
+function gbrHtml(s,i){
+  const src=srcGambar(s);
+  return src?`<img src="${src}" alt="Gambar soal ${i+1}"><button class="alt gDel" data-i="${i}">Hapus gambar</button>`
+  :`<button class="alt gAdd" data-i="${i}">+ Tambah gambar</button><input type="file" accept="image/*" class="gFile" data-i="${i}" hidden><span class="sub" style="margin:0">atau tempel gambar (Ctrl+V) di kotak soal</span>`;
+}
+function kecilkan(file){
+  return new Promise((ok,gagal)=>{
+    const r=new FileReader();
+    r.onerror=()=>gagal(new Error('Gagal membaca gambar'));
+    r.onload=()=>{
+      const im=new Image();
+      im.onerror=()=>gagal(new Error('File itu bukan gambar'));
+      im.onload=()=>{
+        const k=Math.min(1,900/Math.max(im.width,im.height));
+        const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+        ok(c.toDataURL('image/jpeg',0.82));
+      };
+      im.src=r.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+async function pasangGambar(i,file){
+  try{soal[i]._img=await kecilkan(file);soal[i].gambar='';renderSoal();$('simpanBox').classList.remove('hidden')}
+  catch(e){pesan('m2',e.message,'err')}
+}
 </script>
 </body>
 </html>
