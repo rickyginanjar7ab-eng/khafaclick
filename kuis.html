@@ -59,6 +59,16 @@ textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;b
 .gbr img{max-height:140px;max-width:100%;border:1px solid var(--line);border-radius:8px}
 #lImg{max-width:100%;max-height:38vh;border-radius:10px;margin:0 0 16px}
 .nav{display:inline-block;color:var(--pri);text-decoration:none;font-weight:600;margin:4px 0}
+#layar .lSoal{display:flex;flex-direction:column;min-height:0;overflow:auto;font-size:28px}
+#layar #lNo{font-size:.55em;margin:0 0 .2em}
+#layar #lQ{font-size:1.35em;line-height:1.25;margin:0 0 .45em}
+#layar #lImg{flex:1 1 0;min-height:26vh;width:100%;max-width:none;max-height:none;object-fit:contain;object-position:left center;margin:0 0 .5em;border-radius:10px}
+#layar #lOps{display:grid;grid-template-columns:1fr 1fr;gap:.45em;flex:none}
+#layar .op{font-size:1em;padding:.4em .65em;margin:0;gap:.6em}
+#layar .lBody{grid-template-columns:5fr 2fr}
+#layar aside ul{columns:2;column-gap:12px;font-size:.88rem}
+#layar li{break-inside:avoid}
+@media(max-width:800px){#layar #lOps{grid-template-columns:1fr}#layar .lBody{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -124,7 +134,7 @@ textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;b
     <div class="lSoal"><div id="lNo" class="sub"></div><div id="lQ"></div><img id="lImg" alt="" style="display:none"><div id="lOps"></div></div>
     <aside><h3>Sudah menjawab: <span id="lJml"></span></h3><ul id="lDaftar"></ul></aside>
   </div>
-  <div class="lBar"><button id="lPrev" class="alt">Sebelumnya</button><button id="lHasil" class="alt">Tampilkan hasil</button><button id="lNext">Berikutnya</button><button id="lSelesai" class="alt">Selesai sesi</button></div>
+  <div class="lBar"><button id="lPrev" class="alt">Sebelumnya</button><button id="lHasil" class="alt">Tampilkan hasil</button><button id="lNext">Berikutnya</button><button id="lFull" class="alt">Layar penuh</button><button id="lSelesai" class="alt">Selesai sesi</button></div>
 </div>
 <script>
 const URL_API=(()=>{try{return localStorage.getItem('urlApi')}catch(e){return null}})()||'https://script.google.com/macros/s/AKfycbwsiyIrd-bPfvtFA4Atj9B3oynhw_IZLCwMnq5Z5GxjWf7j9uSv9bNrvwdis1NjFAd77w/exec';
@@ -324,7 +334,8 @@ async function mulaiSesi(){
   try{
     await fetch(`${DB}/sesi/${kode}.json`,{method:'PUT',body:JSON.stringify({state:{q:0,n:siswa.length,jml:soal.length}})});
   }catch(e){pesan('m4','Gagal terhubung ke Firebase: '+e.message,'err');return}
-  $('kode').textContent=kode;$('layar').classList.remove('hidden');
+  $('kode').textContent=kode;$('layar').classList.remove('hidden');ukuranSig='';
+  try{const el=$('layar');(el.requestFullscreen||el.webkitRequestFullscreen).call(el).catch(()=>{})}catch(e){}
   renderLayar();poll=setInterval(ambil,1000);
 }
 async function ambil(){
@@ -347,6 +358,8 @@ function renderLayar(){
   $('lDaftar').innerHTML=nos.map(k=>`<li>${esc(siswa[k-1]?siswa[k-1].nama:'Kartu '+k)}</li>`).join('');
   $('lHasil').textContent=tampil?'Sembunyikan hasil':'Tampilkan hasil';
   $('lPrev').disabled=qs===0;$('lNext').disabled=qs>=soal.length-1;
+  const sig=qs+'|'+tampil+'|'+innerWidth+'x'+innerHeight;
+  if(sig!==ukuranSig){ukuranSig=sig;pasKan()}
 }
 async function pindah(d){
   qs+=d;tampil=false;renderLayar();
@@ -358,6 +371,7 @@ async function selesaiSesi(){
   let masuk=0;
   soal.forEach((_,qi)=>{const a=jwb(qi);Object.keys(a).forEach(k=>{if(jawab[k-1]){jawab[k-1][qi]=a[k];masuk++}})});
   try{await fetch(`${DB}/sesi/${kode}.json`,{method:'DELETE'})}catch(e){}
+  if(document.fullscreenElement)document.exitFullscreen();
   $('layar').classList.add('hidden');renderTabel();
   pesan('m4',masuk+' jawaban dari kamera masuk ke tabel. Periksa, lalu kirim nilai.','good');
 }
@@ -440,6 +454,30 @@ async function pasangGambar(i,file){
   try{soal[i]._img=await kecilkan(file);soal[i].gambar='';renderSoal();$('simpanBox').classList.remove('hidden')}
   catch(e){pesan('m2',e.message,'err')}
 }
+
+let ukuranSig='';
+function pasKan(){
+  const box=document.querySelector('.lSoal');
+  if(!box||$('layar').classList.contains('hidden'))return;
+  let lo=14,hi=46,best=14;
+  while(hi-lo>1){
+    const mid=Math.floor((lo+hi)/2);
+    box.style.fontSize=mid+'px';
+    if(box.scrollHeight<=box.clientHeight+1){best=mid;lo=mid}else hi=mid;
+  }
+  box.style.fontSize=best+'px';
+}
+$('lImg').onload=pasKan;
+window.addEventListener('resize',()=>{ukuranSig='';if(!$('layar').classList.contains('hidden'))setTimeout(pasKan,50)});
+document.addEventListener('fullscreenchange',()=>{
+  $('lFull').textContent=document.fullscreenElement?'Keluar layar penuh':'Layar penuh';
+  ukuranSig='';setTimeout(pasKan,150);
+});
+$('lFull').onclick=()=>{
+  const el=$('layar');
+  if(document.fullscreenElement)document.exitFullscreen();
+  else (el.requestFullscreen||el.webkitRequestFullscreen).call(el);
+};
 </script>
 </body>
 </html>
