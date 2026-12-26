@@ -82,7 +82,7 @@ function pesan(t,err){$('msg').textContent=t;$('msg').className='msg'+(err?' err
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 
 async function api(action,p){
-  const r=await fetch(URL_API,{method:'POST',body:JSON.stringify(Object.assign({action,kunci:KEY},p||{}))});
+  const r=await fetch(URL_API,{method:'POST',body:JSON.stringify(Object.assign({app:'khafaclick',action,kunci:KEY},p||{}))});
   const j=await r.json();
   if(!j.ok)throw new Error(j.error);
   return j.data;

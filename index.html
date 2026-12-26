@@ -89,6 +89,7 @@ button{font:inherit;cursor:pointer}
   <input id="urlIn" class="u" type="url" placeholder="https://script.google.com/macros/s/.../exec" aria-label="Alamat script">
   <button id="bSimpanSet" class="go">Simpan dan uji</button>
   <button id="bBawaan" class="ln">Pakai alamat bawaan</button>
+  <button id="bPaksa" class="ln">Simpan tanpa menguji</button>
   <button id="bTutupSet" class="ln">Kembali</button>
   <div id="mSet" class="msg" role="status"></div>
 </div>
@@ -102,7 +103,7 @@ function simpan(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 function hapus(k){try{localStorage.removeItem(k)}catch(e){}}
 
 async function cek(k){
-  const r=await fetch(urlApi(),{method:'POST',body:JSON.stringify({action:'kelas',kunci:k})});
+  const r=await fetch(urlApi(),{method:'POST',body:JSON.stringify({app:'khafaclick',action:'kelas',kunci:k})});
   return (await r.json()).ok===true;
 }
 let dalamMenu=false;
@@ -150,23 +151,33 @@ function tutupSet(){
   else{$('sapa').classList.remove('hidden');$('pinBox').classList.remove('hidden')}
 }
 function resetLogin(){hapus('kunci');dalamMenu=false}
-async function simpanSet(){
+async function simpanSet(paksa){
   const u=$('urlIn').value.trim();
   if(!u){hapus('urlApi');resetLogin();pesanSet('Memakai alamat bawaan. Silakan masuk dengan PIN.',true);setTimeout(tutupSet,1200);return}
   if(!/^https:\/\/script\.google\.com\/(a\/macros\/[^\/]+\/|macros\/)s\/[\w-]+\/exec$/.test(u)){
     pesanSet('Alamat harus berbentuk https://script.google.com/macros/s/.../exec');return}
+  const selesai=()=>{simpan('urlApi',u);resetLogin();pesanSet('Tersimpan. Silakan masuk dengan PIN untuk script ini.',true);setTimeout(tutupSet,1400)};
+  if(paksa===true){selesai();return}
   pesanSet('Menguji alamat...');$('bSimpanSet').disabled=true;
   try{
-    const r=await fetch(u,{method:'POST',body:JSON.stringify({action:'kelas',kunci:''})});
-    const j=await r.json();
-    if(typeof j.ok!=='boolean')throw new Error('bukan script');
-    simpan('urlApi',u);resetLogin();
-    pesanSet('Tersimpan. Silakan masuk dengan PIN untuk script ini.',true);setTimeout(tutupSet,1400);
-  }catch(e){pesanSet('Alamat tidak menjawab sebagai script KhafaClick. Pastikan deployment berakses "Anyone" dan alamatnya berakhiran /exec.')}
+    const r=await fetch(u,{method:'POST',body:JSON.stringify({app:'khafaclick',action:'kelas',kunci:''})});
+    const t=await r.text();let j=null;
+    try{j=JSON.parse(t)}catch(e){}
+    if(j&&typeof j.ok==='boolean')selesai();
+    else pesanSet(jelaskan(t,r.status));
+  }catch(e){
+    pesanSet('Browser tidak bisa membaca jawaban dari alamat itu. Penyebab paling umum: akses deployment belum "Anyone" (diminta login Google), atau alamat ini bukan deployment web app yang aktif.');
+  }
   $('bSimpanSet').disabled=false;
 }
+function jelaskan(t,st){
+  const x=t.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim().slice(0,160);
+  if(/Script function not found|doPost/i.test(t))return 'Script menjawab, tetapi tidak punya fungsi doPost, jadi isinya bukan kode KhafaClick. Jawaban: "'+x+'"';
+  if(/Authorization|otorisasi|izin/i.test(t))return 'Script belum diberi izin. Di editor, jalankan satu fungsi lalu izinkan, kemudian Deploy, New version. Jawaban: "'+x+'"';
+  return 'Alamat menjawab (kode '+st+') tetapi bukan jawaban KhafaClick: "'+x+'"';
+}
 $('bSet1').onclick=bukaSet;$('bSet2').onclick=bukaSet;
-$('bSimpanSet').onclick=simpanSet;$('bTutupSet').onclick=tutupSet;
+$('bSimpanSet').onclick=()=>simpanSet();$('bPaksa').onclick=()=>simpanSet(true);$('bTutupSet').onclick=tutupSet;
 $('bBawaan').onclick=()=>{$('urlIn').value='';simpanSet()};
 </script>
 </body>

@@ -69,6 +69,11 @@ textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;b
 #layar aside ul{columns:2;column-gap:12px;font-size:.88rem}
 #layar li{break-inside:avoid}
 @media(max-width:800px){#layar #lOps{grid-template-columns:1fr}#layar .lBody{grid-template-columns:1fr}}
+#layar .lBody{grid-template-rows:minmax(0,1fr)}
+#layar #lAtas{display:flex;gap:1em;flex:1 1 0;min-height:22vh;align-items:flex-start;margin-bottom:.5em}
+#layar #lQ{flex:1 1 0;min-width:0;margin:0}
+#layar #lImg{flex:0 1 42%;width:42%;max-width:42%;min-height:0;max-height:none;align-self:stretch;object-fit:contain;object-position:center top;margin:0}
+@media(max-width:800px){#layar #lAtas{flex-direction:column}#layar #lImg{width:100%;max-width:100%;flex:0 0 auto;height:30vh;align-self:auto}}
 </style>
 </head>
 <body>
@@ -131,7 +136,7 @@ textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:7px;b
 <div id="layar" class="hidden">
   <div class="lTop"><div>Kode sesi <b id="kode"></b></div><div>Buka <b style="font-size:1.1rem;letter-spacing:0">scan.html</b> di HP, masukkan kode ini</div></div>
   <div class="lBody">
-    <div class="lSoal"><div id="lNo" class="sub"></div><div id="lQ"></div><img id="lImg" alt="" style="display:none"><div id="lOps"></div></div>
+    <div class="lSoal"><div id="lNo" class="sub"></div><div id="lAtas"><div id="lQ"></div><img id="lImg" alt="" style="display:none"></div><div id="lOps"></div></div>
     <aside><h3>Sudah menjawab: <span id="lJml"></span></h3><ul id="lDaftar"></ul></aside>
   </div>
   <div class="lBar"><button id="lPrev" class="alt">Sebelumnya</button><button id="lHasil" class="alt">Tampilkan hasil</button><button id="lNext">Berikutnya</button><button id="lFull" class="alt">Layar penuh</button><button id="lSelesai" class="alt">Selesai sesi</button></div>
@@ -147,7 +152,7 @@ function bacaLokal(k){try{return localStorage.getItem(k)||''}catch(e){return ''}
 function pesan(id,t,cls){const e=$(id);e.textContent=t;e.className='msg '+(cls||'')}
 
 async function api(action,p){
-  const r=await fetch(URL_API,{method:'POST',body:JSON.stringify(Object.assign({action,kunci:KEY},p||{}))});
+  const r=await fetch(URL_API,{method:'POST',body:JSON.stringify(Object.assign({app:'khafaclick',action,kunci:KEY},p||{}))});
   const j=await r.json();
   if(!j.ok)throw new Error(j.error);
   return j.data;
@@ -457,15 +462,18 @@ async function pasangGambar(i,file){
 
 let ukuranSig='';
 function pasKan(){
-  const box=document.querySelector('.lSoal');
+  const box=document.querySelector('.lSoal'),atas=$('lAtas');
   if(!box||$('layar').classList.contains('hidden'))return;
+  box.style.overflow='auto';
+  const muat=()=>box.scrollHeight<=box.clientHeight+1&&atas.scrollHeight<=atas.clientHeight+1;
   let lo=14,hi=46,best=14;
   while(hi-lo>1){
     const mid=Math.floor((lo+hi)/2);
     box.style.fontSize=mid+'px';
-    if(box.scrollHeight<=box.clientHeight+1){best=mid;lo=mid}else hi=mid;
+    if(muat()){best=mid;lo=mid}else hi=mid;
   }
   box.style.fontSize=best+'px';
+  if(muat())box.style.overflow='hidden';
 }
 $('lImg').onload=pasKan;
 window.addEventListener('resize',()=>{ukuranSig='';if(!$('layar').classList.contains('hidden'))setTimeout(pasKan,50)});
